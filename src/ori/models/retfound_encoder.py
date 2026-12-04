@@ -147,6 +147,43 @@ class RETFoundDINOv2Encoder(nn.Module):
             k.replace("mlp.w3.", "mlp.fc2."): v for k, v in checkpoint_model.items()
         }
 
+        # Position-embedding interpolation. RETFound-DINOv2 was trained at
+        # 518x518 (1 + 37^2 = 1370 tokens) but this encoder runs the backbone at
+        # img_size=224 (1 + 16^2 = 257), because _preprocess_for_retfound
+        # resizes to 224. Without resampling, load_state_dict raises
+        #   size mismatch for pos_embed: [1, 1370, 1024] vs [1, 257, 1024]
+        # even with strict=False -- shape errors are not suppressed.
+        # This mirrors interpolate_pos_embed() from the official RETFound
+        # main_finetune.py, which is called before loading the state dict.
+        if "pos_embed" in checkpoint_model:
+            pos_embed_checkpoint = checkpoint_model["pos_embed"]
+            embedding_size = pos_embed_checkpoint.shape[-1]
+            num_patches = self.backbone.patch_embed.num_patches
+            num_extra_tokens = self.backbone.pos_embed.shape[-2] - num_patches
+            orig_size = int((pos_embed_checkpoint.shape[-2] - num_extra_tokens) ** 0.5)
+            new_size = int(num_patches ** 0.5)
+            if orig_size != new_size:
+                print(
+                    f"[RETFoundEncoder] Interpolating pos_embed "
+                    f"{orig_size}x{orig_size} -> {new_size}x{new_size}"
+                )
+                # cls (and any dist) tokens are carried over unchanged
+                extra_tokens = pos_embed_checkpoint[:, :num_extra_tokens]
+                pos_tokens = pos_embed_checkpoint[:, num_extra_tokens:]
+                pos_tokens = pos_tokens.reshape(
+                    -1, orig_size, orig_size, embedding_size
+                ).permute(0, 3, 1, 2)
+                pos_tokens = F.interpolate(
+                    pos_tokens,
+                    size=(new_size, new_size),
+                    mode="bicubic",
+                    align_corners=False,
+                )
+                pos_tokens = pos_tokens.permute(0, 2, 3, 1).flatten(1, 2)
+                checkpoint_model["pos_embed"] = torch.cat(
+                    (extra_tokens, pos_tokens), dim=1
+                )
+
         msg = self.backbone.load_state_dict(checkpoint_model, strict=False)
         print(f"[RETFoundEncoder] Loaded. Missing keys: {msg.missing_keys}")
         if msg.unexpected_keys:
