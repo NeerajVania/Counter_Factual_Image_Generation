@@ -64,6 +64,10 @@ class AutoencoderWrapper(pl.LightningModule):
         self.losses[mode] = []
         self.recon_losses[mode] = []
         self.kl_losses[mode] = []
+        # lpips_losses must be cleared too, or np.mean() in __log_metrics
+        # averages over every epoch so far instead of the current one, making
+        # the logged lpips a cumulative running average.
+        self.lpips_losses[mode] = []
         metrics = self.mode_to_metrics[mode]
         metrics.reset()
 
