@@ -29,6 +29,10 @@ dependencies = [
   "tqdm>=4.66.0",
   "clean-fid>=0.1.35",
   "lpips>=0.1.4",
+  # Required by torchmetrics' FrechetInceptionDistance, which RFLightningWrapper
+  # instantiates in __init__ -- without it RF training dies before step 1 with
+  # "FrechetInceptionDistance metric requires that Torch-fidelity is installed".
+  "torch-fidelity>=0.4.0",
   "fundus-image-toolbox>=0.0.6",
 ]
 
