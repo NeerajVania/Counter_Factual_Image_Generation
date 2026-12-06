@@ -61,8 +61,12 @@ model:  #https://github.com/facebookresearch/DiT/blob/main/models.py
   num_heads: 16
   mlp_ratio: 4.0
   # Correct field names matching code access patterns
-  ordinal_input: False
-  learned_ordinal_input: True
+  # Equidistant margins: the best row of Table 1 in arXiv:2602.24013
+  # (FID 12/12/12/16/38, QWK 0.87 with structure). Learned margins was worse on
+  # every FID cell, and its cumsum(v**2) path is commented out in DiT.py anyway.
+  # learned_ordinal_input=False also restores the GELU in EmbedFC.
+  ordinal_input: True
+  learned_ordinal_input: False
   use_structure: True
   # Velocity prediction: 4 output channels instead of 8
   learn_sigma: False
