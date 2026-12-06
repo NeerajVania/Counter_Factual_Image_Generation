@@ -1,0 +1,42 @@
+# Dry-run config: validates the whole RF path WITHOUT RETFound.
+#   LIMIT_TRAIN_BATCHES=20 LIMIT_VAL_BATCHES=5 \
+#     python hpc/train_rf_hpc.py --cfg configs/rectified_flow_dryrun.yaml
+#
+# Why a separate FILE rather than a --model/use_structure CLI flag:
+# src/ori/config.py builds each argparse option with type=type(default_value),
+# so a bool option gets type=bool -- and bool("False") is True. Boolean
+# overrides on the command line are silently impossible; they must come from a
+# yaml layer.
+
+accelerator: 'gpu'
+devices: [0]
+max_epochs: 1
+seed: 42
+
+training:
+  out_dir: './out_rf_dryrun'
+
+data:
+  csv_file: './dataset/processed_images_metadata.csv'
+  root_dir: './dataset/processed_images/'
+  encoder_transform: False
+  diffusion_transform: True
+  use_imbalanced_sampler: True
+  batch_size: 16
+  num_workers: 8
+  image_resolution: 256
+
+vae:
+  checkpoint: 'model_weights/VAE/checkpoints/model.pt'
+
+encoder:
+  name: 'RETFound_dinov2_meh'
+  checkpoint: null
+
+model:
+  name: 'DiT'
+  # The whole point of the dry run: skip the gated RETFound download so every
+  # other moving part (dataloader, VAE encode, DiT shapes, velocity loss,
+  # val loop, checkpointing) can be validated now.
+  use_structure: False
+  learn_sigma: False

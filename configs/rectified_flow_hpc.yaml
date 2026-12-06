@@ -1,0 +1,47 @@
+# Rectified Flow config for the DAU Tyrone cluster, pointed at ./dataset.
+#   python hpc/train_rf_hpc.py --cfg configs/rectified_flow_hpc.yaml
+# Layered on top of configs/rectified_flow.yaml; only overrides live here.
+
+accelerator: 'gpu'
+# Explicit device list. train_rectified_flow.py guards with isinstance(list) so
+# 'auto' is safe there, but being explicit keeps Lightning on one GPU and
+# matches what --gres=gpu:h200:1 actually exposes.
+devices: [0]
+max_epochs: 35
+seed: 42
+
+training:
+  out_dir: './out_rf'
+
+data:
+  # Trailing slash REQUIRED: root_dir is concatenated with the CSV's
+  # image_path column (root_dir + image_path), not path-joined.
+  csv_file: './dataset/processed_images_metadata.csv'
+  root_dir: './dataset/processed_images/'
+  encoder_transform: False
+  diffusion_transform: True
+  use_imbalanced_sampler: True
+  batch_size: 16
+  num_workers: 8
+  image_resolution: 256
+
+vae:
+  # Produced by the autoencoder stage (epoch 98, train total_loss 0.0834).
+  # NOTE: rf_training._load_pretrained_vae hard-codes
+  #   VAE(in_channels=3, latent_channels=4, ch_mult=[1,2,4])
+  # and ignores cfg.model.* -- it relies on the VAE class defaults
+  # (base_channels=128, num_res_blocks=2) matching configs/autoencoder.yaml.
+  # They do today. If you retrain the VAE with different base_channels, this
+  # load will fail with a size-mismatch error.
+  checkpoint: 'model_weights/VAE/checkpoints/model.pt'
+
+encoder:
+  name: 'RETFound_dinov2_meh'
+  checkpoint: null      # null => download from HuggingFace (gated repo)
+
+model:
+  name: 'DiT'
+  use_structure: True   # requires RETFound weights
+  learn_sigma: False    # velocity prediction: 4 output channels
+  ordinal_input: True          # equidistant margins (Table 1 best row)
+  learned_ordinal_input: False
