@@ -1,0 +1,32 @@
+# Autoencoder (VAE) config for the DAU Tyrone cluster, pointed at ./dataset.
+#
+# Loaded as the "special" config on top of configs/autoencoder.yaml:
+#   python hpc/train_autoencoder_hpc.py --cfg configs/autoencoder_hpc.yaml
+# Anything not listed here is inherited from configs/autoencoder.yaml.
+
+accelerator: 'gpu'
+# Explicit single-GPU list. The default 'auto' is a *string*, and
+# train_autoencoder.py branches on `len(cfg.devices) > 1` -- len('auto') is 4,
+# so 'auto' silently selects DDPStrategy even for one GPU.
+devices: [0]
+max_epochs: 100
+seed: 42
+
+training:
+  out_dir: './out/autoencoder'
+
+data:
+  # root_dir is string-concatenated with the CSV's `image_path` column
+  # (root_dir + image_path), so the trailing slash is REQUIRED.
+  csv_file: './dataset/processed_images_metadata.csv'
+  root_dir: './dataset/processed_images/'
+  # Not present in configs/autoencoder.yaml, but get_dataloader() reads
+  # cfg.data.encoder_transform unconditionally -- omitting it raises
+  # ConfigAttributeError before training starts.
+  encoder_transform: False
+  diffusion_transform: False
+  batch_size: 16
+  # 16 of the 16 CPUs requested in the sbatch script; raised at runtime from
+  # $SLURM_CPUS_PER_TASK by the launcher.
+  num_workers: 8
+  image_resolution: 256
